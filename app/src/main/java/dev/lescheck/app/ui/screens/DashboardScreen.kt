@@ -1,5 +1,6 @@
 package dev.lescheck.app.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lescheck.app.domain.model.Reading
 import dev.lescheck.app.ui.components.GlassCard
@@ -64,13 +66,15 @@ fun DashboardScreen(viewModel: DashboardViewModel = koinViewModel()) {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text("Live Monitor", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    InfoRow("CPU load", snap.cpuUsagePercent.readingText())
+                    InfoRow("CPU load", snap.cpuUsagePercent.readingText { it?.let { "$it%" } ?: "" })
+                    InfoRow("CPU cores", snap.cpuCores.readingText())
                     InfoRow("RAM used", snap.ramUsedMb.readingText { it?.let { "$it MB" } ?: "" })
                     InfoRow("RAM total", snap.ramTotalMb.readingText { it?.let { "$it MB" } ?: "" })
                     InfoRow("Battery", snap.batteryPercent.readingText { it?.let { "$it%" } ?: "" })
                     InfoRow("Battery temp", snap.batteryTempC.readingText { it?.let { "%.1f °C".format(it) } ?: "" })
                     InfoRow("Battery health", snap.batteryHealth.readingText())
                     InfoRow("Storage", snap.storageFreeGb.readingText())
+                    InfoRow("Uptime", snap.uptime.readingText())
                 }
             }
 
@@ -82,6 +86,9 @@ fun DashboardScreen(viewModel: DashboardViewModel = koinViewModel()) {
                     InfoRow("OS", snap.androidVersion.readingText())
                     InfoRow("ABI", snap.abi.readingText())
                     InfoRow("Kernel", snap.kernel.readingText())
+                    InfoRow("OpenGL ES", snap.glEsVersion.readingText())
+                    InfoRow("Display", snap.displaySummary.readingText())
+                    InfoRow("Sensors", snap.sensorsCount.readingText())
                     InfoRow("Root check", snap.rootStatus.readingText())
                 }
             }
@@ -108,7 +115,12 @@ fun DashboardScreen(viewModel: DashboardViewModel = koinViewModel()) {
                     }
                     if (discord.enabled) {
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             listOf("Inspecting device", "Monitoring CPU", "Battery check").forEach { txt ->
                                 AssistChip(
                                     onClick = { viewModel.setDiscordActivity(txt) },
@@ -140,10 +152,22 @@ private fun InfoRow(label: String, value: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.38f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.62f)
+        )
     }
 }
 

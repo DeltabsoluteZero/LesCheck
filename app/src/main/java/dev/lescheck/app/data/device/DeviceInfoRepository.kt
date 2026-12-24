@@ -4,16 +4,22 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.SystemClock
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import dev.lescheck.app.domain.model.Reading
 import java.io.File
 import java.util.Locale
 
 data class DashboardSnapshot(
     val cpuUsagePercent: Reading<Int>,
+    val cpuCores: Reading<Int>,
     val ramUsedMb: Reading<Long>,
     val ramTotalMb: Reading<Long>,
     val batteryPercent: Reading<Int>,
@@ -24,6 +30,10 @@ data class DashboardSnapshot(
     val androidVersion: Reading<String>,
     val abi: Reading<String>,
     val kernel: Reading<String>,
+    val glEsVersion: Reading<String>,
+    val displaySummary: Reading<String>,
+    val sensorsCount: Reading<Int>,
+    val uptime: Reading<String>,
     val rootStatus: Reading<String>,
     val timestampMs: Long
 )
@@ -36,6 +46,7 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
 
     override fun snapshot(): DashboardSnapshot = DashboardSnapshot(
         cpuUsagePercent = readCpuPercent(),
+        cpuCores = Reading.Available(Runtime.getRuntime().availableProcessors()),
         ramUsedMb = readRamUsedMb(),
         ramTotalMb = readRamTotalMb(),
         batteryPercent = readBatteryPercent(),
@@ -46,28 +57,16 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
         androidVersion = Reading.Available("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),
         abi = Reading.Available(Build.SUPPORTED_ABIS.joinToString()),
         kernel = Reading.Available(System.getProperty("os.version").orEmpty()),
+        glEsVersion = readGlEsVersion(),
+        displaySummary = readDisplaySummary(),
+        sensorsCount = readSensorsCount(),
+        uptime = readUptime(),
         rootStatus = checkRoot(),
         timestampMs = System.currentTimeMillis()
     )
 
-    private fun readRamTotalMb(): Reading<Long> {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            ?: return Reading.Unavailable
-        val mi = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(mi)
-        return Reading.Available(mi.totalMem / (1024 * 1024))
-    }
-
-    private fun readRamUsedMb(): Reading<Long> {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-            ?: return Reading.Unavailable
-        val mi = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(mi)
-        val used = mi.totalMem - mi.availMem
-        return Reading.Available(used / (1024 * 1024))
-    }
-
     private fun readCpuPercent(): Reading<Int> {
+        // /proc/stat is blocked by SELinux on modern Android for normal apps.
         return try {
             val stat1 = readProcStat()
             Thread.sleep(120)
@@ -89,6 +88,22 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
         val idle = parts.getOrElse(3) { 0L } + parts.getOrElse(4) { 0L }
         val total = parts.sum()
         return total to idle
+    }
+
+    private fun readRamTotalMb(): Reading<Long> {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return Reading.Unavailable
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        return Reading.Available(mi.totalMem / (1024 * 1024))
+    }
+
+    private fun readRamUsedMb(): Reading<Long> {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return Reading.Unavailable
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        return Reading.Available((mi.totalMem - mi.availMem) / (1024 * 1024))
     }
 
     private fun batteryIntent(): Intent? =
@@ -133,6 +148,40 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
         } catch (_: Throwable) {
             Reading.Unavailable
         }
+    }
+
+    private fun readGlEsVersion(): Reading<String> {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return Reading.Unavailable
+        val info = am.deviceConfigurationInfo ?: return Reading.Unavailable
+        return Reading.Available(info.glEsVersion)
+    }
+
+    private fun readDisplaySummary(): Reading<String> {
+        return try {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(metrics)
+            val density = metrics.densityDpi
+            Reading.Available("${metrics.widthPixels}×${metrics.heightPixels} @ ${density}dpi")
+        } catch (_: Throwable) {
+            Reading.Unavailable
+        }
+    }
+
+    private fun readSensorsCount(): Reading<Int> {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return Reading.Unavailable
+        return Reading.Available(sm.getSensorList(Sensor.TYPE_ALL).size)
+    }
+
+    private fun readUptime(): Reading<String> {
+        val ms = SystemClock.elapsedRealtime()
+        val totalMin = ms / 60000
+        val h = totalMin / 60
+        val m = totalMin % 60
+        return Reading.Available("${h}h ${m}m")
     }
 
     private fun checkRoot(): Reading<String> {
