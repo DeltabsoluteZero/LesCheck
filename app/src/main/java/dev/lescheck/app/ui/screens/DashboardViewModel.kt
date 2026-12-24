@@ -31,16 +31,9 @@ class DashboardViewModel(
         }
     }
 
-    fun setDiscordEnabled(enabled: Boolean) {
-        discord.setEnabled(enabled)
-        if (enabled) {
-            discord.updateActivity("Inspecting device")
-        }
-    }
-
-    fun setDiscordActivity(text: String) {
-        discord.updateActivity(text)
-    }
+    fun setApplicationId(id: String) = discord.setApplicationId(id)
+    fun setDiscordEnabled(enabled: Boolean) = discord.setEnabled(enabled)
+    fun setDiscordActivity(text: String) = discord.updateActivity(text)
 
     override fun onCleared() {
         discord.destroy()
