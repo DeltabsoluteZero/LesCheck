@@ -31,9 +31,6 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
-/**
- * Animated ambient mesh gradient. Used as the Haze source so GlassCard blurs real color.
- */
 @Composable
 fun AmbientMeshBackground(
     modifier: Modifier = Modifier,
@@ -46,7 +43,7 @@ fun AmbientMeshBackground(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
+            animation = tween(16000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "phase"
@@ -55,32 +52,29 @@ fun AmbientMeshBackground(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-
-        // Base deep canvas
         drawRect(color = Color(0xFF070D11))
 
-        // Moving glowing blobs (Haze blurs these behind cards)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(primary.copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(w * (0.20f + 0.15f * phase), h * 0.22f),
-                radius = w * 0.75f
+                colors = listOf(primary.copy(alpha = 0.52f), Color.Transparent),
+                center = Offset(w * (0.20f + 0.15f * phase), h * 0.20f),
+                radius = w * 0.78f
             ),
-            radius = w * 0.75f,
-            center = Offset(w * (0.20f + 0.15f * phase), h * 0.22f)
+            radius = w * 0.78f,
+            center = Offset(w * (0.20f + 0.15f * phase), h * 0.20f)
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(tertiary.copy(alpha = 0.50f), Color.Transparent),
+                colors = listOf(tertiary.copy(alpha = 0.46f), Color.Transparent),
                 center = Offset(w * (0.85f - 0.12f * phase), h * 0.55f),
-                radius = w * 0.70f
+                radius = w * 0.72f
             ),
-            radius = w * 0.70f,
+            radius = w * 0.72f,
             center = Offset(w * (0.85f - 0.12f * phase), h * 0.55f)
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(secondary.copy(alpha = 0.40f), Color.Transparent),
+                colors = listOf(secondary.copy(alpha = 0.36f), Color.Transparent),
                 center = Offset(w * (0.35f + 0.10f * phase), h * 0.88f),
                 radius = w * 0.65f
             ),
@@ -90,9 +84,6 @@ fun AmbientMeshBackground(
     }
 }
 
-/**
- * True frosted-glass card backed by Haze (RenderEffect blur on Android 12+, tint fallback below).
- */
 @Composable
 fun GlassCard(
     hazeState: HazeState,
@@ -111,19 +102,19 @@ fun GlassCard(
             .hazeEffect(
                 state = hazeState,
                 style = HazeStyle(
-                    backgroundColor = surface.copy(alpha = 0.18f),
-                    tint = HazeTint(surface.copy(alpha = 0.42f)),
-                    blurRadius = 28.dp,
+                    backgroundColor = surface.copy(alpha = 0.16f),
+                    tint = HazeTint(surface.copy(alpha = 0.40f)),
+                    blurRadius = 26.dp,
                     noiseFactor = 0.08f,
-                    fallbackTint = HazeTint(surface.copy(alpha = 0.78f))
+                    fallbackTint = HazeTint(surface.copy(alpha = 0.82f))
                 )
             )
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.14f),
-                        surface.copy(alpha = 0.22f),
-                        primary.copy(alpha = 0.08f)
+                        Color.White.copy(alpha = 0.13f),
+                        surface.copy(alpha = 0.20f),
+                        primary.copy(alpha = 0.07f)
                     )
                 )
             )
@@ -135,17 +126,14 @@ fun GlassCard(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.60f),
-                        primary.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.10f)
+                        Color.White.copy(alpha = 0.55f),
+                        primary.copy(alpha = 0.25f),
+                        Color.White.copy(alpha = 0.08f)
                     )
                 )
             )
         ) {
-            Column(
-                modifier = Modifier.padding(contentPadding),
-                content = content
-            )
+            Column(modifier = Modifier.padding(contentPadding), content = content)
         }
     }
 }

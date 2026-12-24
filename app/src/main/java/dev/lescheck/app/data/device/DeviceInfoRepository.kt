@@ -36,7 +36,20 @@ data class DashboardSnapshot(
     val uptime: Reading<String>,
     val rootStatus: Reading<String>,
     val timestampMs: Long
-)
+) {
+    fun toDiscordReport(): String = buildString {
+        appendLine("📱 **LesCheck Diagnostic Report**")
+        appendLine("• Device: ${deviceModel.readingText()}")
+        appendLine("• OS: ${androidVersion.readingText()}")
+        appendLine("• CPU: ${cpuUsagePercent.readingText { "$it%" }} (${cpuCores.readingText()} cores)")
+        appendLine("• RAM: ${ramUsedMb.readingText { "$it MB" }} / ${ramTotalMb.readingText { "$it MB" }}")
+        appendLine("• Battery: ${batteryPercent.readingText { "$it%" }} · ${batteryTempC.readingText { "%.1f°C".format(it) }} · ${batteryHealth.readingText()}")
+        appendLine("• Storage: ${storageFreeGb.readingText()}")
+        appendLine("• Display: ${displaySummary.readingText()}")
+        appendLine("• Sensors: ${sensorsCount.readingText()}")
+        appendLine("• Root: ${rootStatus.readingText()}")
+    }
+}
 
 interface DeviceInfoRepository {
     fun snapshot(): DashboardSnapshot
@@ -66,7 +79,6 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
     )
 
     private fun readCpuPercent(): Reading<Int> {
-        // /proc/stat is blocked by SELinux on modern Android for normal apps.
         return try {
             val stat1 = readProcStat()
             Thread.sleep(120)
@@ -142,8 +154,7 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
     private fun readStorageFree(): Reading<String> {
         return try {
             val stat = StatFs(Environment.getDataDirectory().path)
-            val bytes = stat.availableBytes
-            val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+            val gb = stat.availableBytes / (1024.0 * 1024.0 * 1024.0)
             Reading.Available(String.format(Locale.US, "%.2f GB free", gb))
         } catch (_: Throwable) {
             Reading.Unavailable
@@ -163,8 +174,7 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             wm.defaultDisplay.getRealMetrics(metrics)
-            val density = metrics.densityDpi
-            Reading.Available("${metrics.widthPixels}×${metrics.heightPixels} @ ${density}dpi")
+            Reading.Available("${metrics.widthPixels}×${metrics.heightPixels} @ ${metrics.densityDpi}dpi")
         } catch (_: Throwable) {
             Reading.Unavailable
         }
@@ -177,16 +187,19 @@ class AndroidDeviceInfoRepository(private val context: Context) : DeviceInfoRepo
     }
 
     private fun readUptime(): Reading<String> {
-        val ms = SystemClock.elapsedRealtime()
-        val totalMin = ms / 60000
-        val h = totalMin / 60
-        val m = totalMin % 60
-        return Reading.Available("${h}h ${m}m")
+        val totalMin = SystemClock.elapsedRealtime() / 60000
+        return Reading.Available("${totalMin / 60}h ${totalMin % 60}m")
     }
 
     private fun checkRoot(): Reading<String> {
         val paths = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su")
-        val found = paths.any { File(it).exists() }
-        return if (found) Reading.Available("su binary found") else Reading.RequiresRoot
+        return if (paths.any { File(it).exists() }) Reading.Available("su binary found") else Reading.RequiresRoot
     }
+}
+
+private fun <T> Reading<T>.readingText(formatter: ((T) -> String)? = null): String = when (this) {
+    is Reading.Available -> formatter?.invoke(value) ?: value.toString()
+    Reading.Unavailable -> "Unavailable"
+    Reading.RequiresRoot -> "Requires root"
+    Reading.Restricted -> "Restricted"
 }

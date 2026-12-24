@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.lescheck.app.data.device.DashboardSnapshot
 import dev.lescheck.app.data.device.DeviceInfoRepository
 import dev.lescheck.app.data.discord.DiscordPresenceManager
-import dev.lescheck.app.data.discord.DiscordPresenceState
+import dev.lescheck.app.data.discord.DiscordState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,23 +20,31 @@ class DashboardViewModel(
     private val _snapshot = MutableStateFlow(deviceRepo.snapshot())
     val snapshot: StateFlow<DashboardSnapshot> = _snapshot
 
-    val discordState: StateFlow<DiscordPresenceState> = discord.state
+    val discordState: StateFlow<DiscordState> = discord.state
 
     init {
         viewModelScope.launch {
             while (isActive) {
                 _snapshot.value = deviceRepo.snapshot()
-                delay(2000)
+                if (discord.state.value.autoSync && discord.state.value.webhookUrl.isNotBlank()) {
+                    discord.sendToWebhook(_snapshot.value.toDiscordReport())
+                }
+                delay(8000)
             }
         }
     }
 
-    fun setApplicationId(id: String) = discord.setApplicationId(id)
-    fun setDiscordEnabled(enabled: Boolean) = discord.setEnabled(enabled)
-    fun setDiscordActivity(text: String) = discord.updateActivity(text)
+    fun setDiscordEnabled(v: Boolean) = discord.setEnabled(v)
+    fun setWebhookUrl(v: String) = discord.setWebhookUrl(v)
+    fun setAutoSync(v: Boolean) = discord.setAutoSync(v)
+    fun setApplicationId(v: String) = discord.setApplicationId(v)
+    fun setActivity(v: String) = discord.setActivity(v)
 
-    override fun onCleared() {
-        discord.destroy()
-        super.onCleared()
+    fun sendWebhookNow() {
+        viewModelScope.launch {
+            discord.sendToWebhook(_snapshot.value.toDiscordReport())
+        }
     }
+
+    fun shareReportText(): String = _snapshot.value.toDiscordReport()
 }
